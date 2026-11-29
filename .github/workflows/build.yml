@@ -22,9 +22,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      
       - name: Install build dependencies
         run: |
           sudo apt-get update
+
+          sudo apt-get remove -y libllvmspirvlib-21-dev || true
 
           sudo apt-get install -y \
             meson \
@@ -35,14 +38,18 @@ jobs:
             python3-mako \
             python3-packaging \
             python3-yaml \
-            llvm-21-dev \
-            libclang-21-dev \
-            clang-21 \
-            libclc-21-dev \
-            libllvmspirvlib-21-dev
+            llvm-22-dev \
+            libclang-22-dev \
+            clang-22 \
+            libclc-22-dev \
+            libllvmspirvlib-22-dev
 
-          llvm-config-21 --version
-          meson --version
+          echo "Checking LLVM version:"
+          llvm-config-22 --version
+
+          echo "Checking SPIR-V library version:"
+          pkg-config --modversion LLVMSPIRVLib
+
 
       
       - name: Setup Android SDK
