@@ -9,27 +9,40 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    name: Build Android PowerVR Driver
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            meson ninja-build pkg-config flex bison \
-            python3-mako python3-packaging python3-yaml \
-            wget ca-certificates
-
-          wget https://apt.llvm.org/llvm.sh
-          chmod +x llvm.sh
-          sudo ./llvm.sh 21
 
           sudo apt-get install -y \
-            llvm-21-dev libclang-21-dev clang-21 \
-            libclc-21-dev libllvmspirvlib-21-dev
+            meson \
+            ninja-build \
+            pkg-config \
+            flex \
+            bison \
+            python3-mako \
+            python3-packaging \
+            python3-yaml \
+            llvm-21-dev \
+            libclang-21-dev \
+            clang-21 \
+            libclc-21-dev \
+            libllvmspirvlib-21-dev
+
+          llvm-config-21 --version
+          meson --version
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -38,13 +51,28 @@ jobs:
         run: |
           sdkmanager --install "ndk;29.0.14206865"
 
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+
+      - name: Verify NDK
+        run: |
+          test -d "$ANDROID_NDK_HOME"
+          test -f "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          echo "Android NDK verified"
+
       - name: Build ARM64 and ARMv7 drivers
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          chmod +x build.sh
+
           export PATH="/usr/lib/llvm-21/bin:$PATH"
 
-          chmod +x build.sh
           ./build.sh "$ANDROID_NDK_HOME"
+
+      - name: Check generated ZIP files
+        run: |
+          echo "Generated files:"
+          ls -lh dist/
+
+          test -n "$(find dist -maxdepth 1 -name '*.zip' -print -quit)"
 
       - name: Upload ZIP packages
         uses: actions/upload-artifact@v4
@@ -52,3 +80,4 @@ jobs:
           name: img-pvr-driver-zips
           path: dist/*.zip
           if-no-files-found: error
+          retention-days: 7
