@@ -1,0 +1,54 @@
+
+name: Build PowerVR Vulkan Driver
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            meson ninja-build pkg-config flex bison \
+            python3-mako python3-packaging python3-yaml \
+            wget ca-certificates
+
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 21
+
+          sudo apt-get install -y \
+            llvm-21-dev libclang-21-dev clang-21 \
+            libclc-21-dev libllvmspirvlib-21-dev
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager --install "ndk;29.0.14206865"
+
+      - name: Build ARM64 and ARMv7 drivers
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+          export PATH="/usr/lib/llvm-21/bin:$PATH"
+
+          chmod +x build.sh
+          ./build.sh "$ANDROID_NDK_HOME"
+
+      - name: Upload ZIP packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: img-pvr-driver-zips
+          path: dist/*.zip
+          if-no-files-found: error
